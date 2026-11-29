@@ -368,6 +368,15 @@ function NexaAuth({onAuthenticated}) {
           />
         </label>
 
+        {mode === 'login' && (
+          <p style={{margin: '0 0 12px', textAlign: 'right'}}>
+            <a href="https://trynexa.com.br/recuperar-senha"
+               style={{color: '#8dd3ff', textDecoration: 'underline', fontWeight: 600}}>
+              Esqueci minha senha
+            </a>
+          </p>
+        )}
+
         <button className="primary-button" disabled={submitting}>
           {submitting
             ? 'Só um instante…'
