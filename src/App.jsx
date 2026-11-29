@@ -477,6 +477,70 @@ function WalletActivation({
   );
 }
 
+function WhatsAppSecurityEnrollment({session}) {
+  const [availability, setAvailability] = useState(null);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [notice, setNotice] = useState('');
+  const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    let active = true;
+    apiFetch('/auth/recovery-phone/status', session?.accessToken)
+      .then((status) => {if (active) setAvailability(status);})
+      .catch(() => {if (active) setAvailability(null);});
+    return () => {active = false;};
+  }, [session?.accessToken]);
+  if (!availability?.enabled) return null;
+  async function requestEnrollment(e) {
+    e.preventDefault();
+    setLoading(true); setNotice('Solicitando código de segurança…');
+    try {
+      const result = await apiFetch('/auth/recovery-phone/enroll/request', session.accessToken, {
+        method: 'POST', body: JSON.stringify({currentPassword}),
+      });
+      setNotice(result.message || 'Confira o WhatsApp do telefone cadastrado.');
+    } catch (error) {setNotice(error.message || 'Não foi possível verificar este telefone.');}
+    finally {setLoading(false);setCurrentPassword('');}
+  }
+  async function verifyEnrollment(e) {
+    e.preventDefault();
+    setLoading(true);setNotice('Confirmando seu telefone…');
+    try {
+      const result = await apiFetch('/auth/recovery-phone/enroll/verify', session.accessToken, {
+        method: 'POST', body: JSON.stringify({code}),
+      });
+      setAvailability({...availability,verified: true});
+      setNotice(result.message || 'Telefone verificado.');
+      setCode('');
+    } catch (error) {setNotice(error.message || 'Código inválido ou expirado.');}
+    finally {setLoading(false);}
+  }
+  return (
+    <details className="hero-card" style={{marginBottom: 16}}>
+      <summary>Segurança da conta · recuperar senha pelo WhatsApp</summary>
+      {availability.verified ? (
+        <p>Seu telefone cadastrado foi verificado para recuperação de senha. A Nexa nunca solicitará seus códigos por conversa com o Theo.</p>
+      ) : (
+        <>
+          <p>Para ativar, confirme sua senha atual. Enviaremos um código ao telefone já cadastrado na Nexa. Não é possível mudar o destinatário aqui.</p>
+          <form onSubmit={requestEnrollment}>
+            <input type="password" required autoComplete="current-password" placeholder="Senha atual"
+              value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} />
+            <button className="secondary-button" disabled={loading}>Enviar código pelo WhatsApp</button>
+          </form>
+          <form onSubmit={verifyEnrollment}>
+            <input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6}
+              placeholder="Código de 6 dígitos" value={code}
+              onChange={e => setCode(e.target.value.replace(/[^0-9]/g,''))} />
+            <button className="secondary-button" disabled={loading}>Confirmar telefone</button>
+          </form>
+        </>
+      )}
+      <p aria-live="polite">{notice}</p>
+    </details>
+  );
+}
+
 function Dashboard({session, user, profile, history, onRefresh, onLogout}) {
   const [consultantOpen, setConsultantOpen] = useState(false);
   const wallet = profile?.wallet || {};
@@ -499,6 +563,7 @@ function Dashboard({session, user, profile, history, onRefresh, onLogout}) {
       </header>
 
       <main className="portal-content">
+        <WhatsAppSecurityEnrollment session={session} />
         <details className="hero-card" style={{marginBottom:16}} open>
           <summary>Sua jornada Nexa · próximos passos</summary>
           <NexaLifecycleCoach accessToken={session?.accessToken} apiBaseUrl={API_URL}/>
