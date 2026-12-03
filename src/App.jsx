@@ -1,4 +1,5 @@
 import InvestCreditPreview from './InvestCreditPreview.jsx';
+import CryptoTaxReport from './CryptoTaxReport.jsx';
 import NexaPremiumAgentics from './NexaPremiumAgentics.jsx';
 import MayaAgenticsPlanningBenefit from './MayaAgenticsPlanningBenefit.jsx';
 import NexaLifecycleCoach from './NexaLifecycleCoach.jsx';
@@ -612,6 +613,8 @@ function Dashboard({session, user, profile, history, onRefresh, onLogout}) {
         )}
 
         <InvestCreditPreview accessToken={session.accessToken} apiUrl={API_URL} />
+
+        <CryptoTaxReport accessToken={session.accessToken} apiUrl={API_URL} />
 
         <section className="content-grid">
           <article className="content-card">
