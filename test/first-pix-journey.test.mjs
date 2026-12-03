@@ -12,7 +12,7 @@ test('Pix guidance is rendered only after the Nexa KYC is approved',()=>{
   assert.match(app,/NexaFirstPixJourney/);
 });
 test('telemetry is user-authenticated, optional, and has no payment authority',()=>{
-  assert.match(component,/CLIENT_STAGES = new Set\(\['deposit_screen_opened','pix_method_selected'\]\)/);
+  assert.match(component,/CLIENT_STAGES = new Set\(\['guide_opened','pix_method_selected'\]\)/);
   assert.match(component,/apiBaseUrl\+'\/deposit-journey\/event'/);
   assert.match(component,/Authorization:'Bearer '\+accessToken/);
   assert.match(component,/eventId:crypto\.randomUUID\(\)/);
@@ -49,4 +49,9 @@ test('customer can continue activation without triggering a financial action',()
   assert.match(component,/verify_wallet_ownership: '\/ativar-carteira\.html'/);
   assert.match(component,/Nenhuma cobrança foi criada/);
   assert.match(component,/depósito é opcional/);
+});
+
+test('educational portal guide never claims to be an actual deposit screen',()=>{
+  assert.match(component,/stage:'guide_opened'/);
+  assert.doesNotMatch(component,/stage:'deposit_screen_opened'/);
 });
