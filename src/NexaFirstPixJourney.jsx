@@ -1,6 +1,6 @@
 import {useState} from 'react';
 
-const CLIENT_STAGES = new Set(['deposit_screen_opened','pix_method_selected']);
+const CLIENT_STAGES = new Set(['guide_opened','pix_method_selected']);
 const NEXT_STEP_LINK = {
   link_privy_wallet: '/ativar-carteira.html',
   verify_wallet_ownership: '/ativar-carteira.html',
@@ -35,7 +35,7 @@ export default function NexaFirstPixJourney({accessToken,apiBaseUrl,kycStatus}) 
 
   const showGuide=()=>{
     setOpen(true);
-    if(!open) void reportJourneyStage({stage:'deposit_screen_opened',accessToken,apiBaseUrl});
+    if(!open) void reportJourneyStage({stage:'guide_opened',accessToken,apiBaseUrl});
   };
 
   const checkReadiness=async()=>{
