@@ -230,9 +230,10 @@ function NexaAuth({onAuthenticated}) {
   const [mode, setMode] = useState('login');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [cpf, setCpf] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [waitlistDone, setWaitlistDone] = useState(false);
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -241,28 +242,38 @@ function NexaAuth({onAuthenticated}) {
     if (submitting) return;
 
     setSubmitting(true);
-    setMessage(mode === 'login' ? 'Entrando…' : 'Criando sua conta…');
+    setMessage(mode === 'login' ? 'Entrando…' : 'Entrando na lista…');
 
     try {
-      const body =
-        mode === 'login'
-          ? {email: normalizeEmail(email), password}
-          : {
-              fullName: fullName.trim(),
-              email: normalizeEmail(email),
-              cpf: cpf.trim(),
-              phone: phone.trim(),
-              password,
-            };
-
-      const data = await apiFetch(
-        `/auth/${mode === 'login' ? 'login' : 'register'}`,
-        '',
-        {
+      if (mode !== 'login') {
+        // Abertura pausada: porta única é a lista de espera. Não cria
+        // conta, não pede CPF/senha/documentos e não envolve depósito.
+        if (!consent) {
+          throw new Error('É preciso autorizar o uso dos seus dados para entrar na lista.');
+        }
+        const payload = {
+          fullName: fullName.trim(),
+          email: normalizeEmail(email),
+          consent: true,
+          consentVersion: 'waitlist-lgpd-v1',
+          origin: 'portal-lista-espera',
+        };
+        const phoneDigits = phone.replace(/\D/g, '');
+        if (phoneDigits) payload.phone = phoneDigits;
+        await apiFetch('/waitlist', '', {
           method: 'POST',
-          body: JSON.stringify(body),
-        },
-      );
+          body: JSON.stringify(payload),
+        });
+        // Sucesso genérico: não revela se o e-mail já estava na lista.
+        setWaitlistDone(true);
+        setMessage('Você está na lista. Avisamos quando abrir — nenhuma conta foi criada e nada precisa ser depositado.');
+        return;
+      }
+
+      const data = await apiFetch('/auth/login', '', {
+        method: 'POST',
+        body: JSON.stringify({email: normalizeEmail(email), password}),
+      });
 
       const session = persistNexaSession(data);
       setMessage('Conta confirmada. Preparando sua experiência Nexa…');
@@ -281,10 +292,10 @@ function NexaAuth({onAuthenticated}) {
         <StatusPill tone="info">Cripto sem complicação</StatusPill>
         <h1>Sua wallet. Seus ativos.</h1>
         <p>
-          Conheça a Nexa com tranquilidade: crie sua conta, confirme sua identidade e explore as funcionalidades disponíveis. Você não precisa fazer um depósito para começar a entender o produto.
+          Dois bolsos. Uma conta. Preço na cara: Conta em reais para o dia a dia e Cofre em dólar digital guardado por você. Converter custa 3,99% (Premium: 2,99%), mínimo de R$ 150. A abertura de contas está pausada no momento, sem data prometida — novos clientes entram pela lista de espera, sem CPF, senha ou depósito.
         </p>
         <p>Por segurança, faça sua identificação somente pelos links oficiais. A Nexa nunca pede sua senha ou códigos de acesso por WhatsApp.</p>
-        <p>Depois da aprovação, confira valores, custos e condições no aplicativo antes de usar Pix ou outros serviços disponíveis.</p>
+        <p>Quem já tem conta continua acessando normalmente. Simule o preço sem login em trynexa.com.br/simulador.</p>
       </section>
 
       <form className="auth-card" onSubmit={submit}>
@@ -298,24 +309,24 @@ function NexaAuth({onAuthenticated}) {
           </button>
           <button
             type="button"
-            className={mode === 'register' ? 'active' : ''}
-            onClick={() => setMode('register')}
+            className={mode === 'waitlist' ? 'active' : ''}
+            onClick={() => setMode('waitlist')}
           >
-            Abrir conta
+            Lista de espera
           </button>
         </div>
 
-        <h2>{mode === 'login' ? 'Bem-vindo de volta' : 'Crie sua Nexa'}</h2>
+        <h2>{mode === 'login' ? 'Bem-vindo de volta' : 'Entre na lista de espera'}</h2>
         <p className="muted">
           {mode === 'login'
             ? 'Acesse sua Nexa Wallet com o mesmo e-mail do aplicativo.'
-            : 'Comece pelo cadastro. A verificação de identidade ajuda a proteger sua conta; depois, você poderá conhecer as opções de depósito. O mesmo acesso funciona no app.'}
+            : 'A abertura está pausada. Entrar na lista não cria conta, não pede CPF, senha ou documentos e não envolve depósito. Avisamos quando chegar a sua vez, sem data prometida.'}
         </p>
 
-        {mode === 'register' && (
+        {mode === 'waitlist' && (
           <>
             <label>
-              Nome completo
+              Nome
               <input
                 required
                 value={fullName}
@@ -323,28 +334,15 @@ function NexaAuth({onAuthenticated}) {
                 autoComplete="name"
               />
             </label>
-            <div className="field-grid">
-              <label>
-                CPF
-                <input
-                  required
-                  value={cpf}
-                  onChange={(event) => setCpf(event.target.value)}
-                  inputMode="numeric"
-                  autoComplete="off"
-                />
-              </label>
-              <label>
-                Telefone
-                <input
-                  required
-                  value={phone}
-                  onChange={(event) => setPhone(event.target.value)}
-                  inputMode="tel"
-                  autoComplete="tel"
-                />
-              </label>
-            </div>
+            <label>
+              Telefone (opcional)
+              <input
+                value={phone}
+                onChange={(event) => setPhone(event.target.value)}
+                inputMode="tel"
+                autoComplete="tel"
+              />
+            </label>
           </>
         )}
 
@@ -358,17 +356,29 @@ function NexaAuth({onAuthenticated}) {
             autoComplete="email"
           />
         </label>
-        <label>
-          Senha
-          <input
-            required
-            minLength={6}
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-          />
-        </label>
+        {mode === 'login' ? (
+          <label>
+            Senha
+            <input
+              required
+              minLength={6}
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete="current-password"
+            />
+          </label>
+        ) : (
+          <label style={{display: 'flex', gap: 10, alignItems: 'flex-start', minHeight: 44}}>
+            <input
+              type="checkbox"
+              checked={consent}
+              onChange={(event) => setConsent(event.target.checked)}
+              style={{width: 22, height: 22, marginTop: 2}}
+            />
+            <span>Autorizo o uso dos meus dados para entrar na lista e ser avisado da abertura.</span>
+          </label>
+        )}
 
         {mode === 'login' && (
           <p style={{margin: '0 0 12px', textAlign: 'right'}}>
@@ -379,12 +389,14 @@ function NexaAuth({onAuthenticated}) {
           </p>
         )}
 
-        <button className="primary-button" disabled={submitting}>
+        <button className="primary-button" disabled={submitting || (mode === 'waitlist' && waitlistDone)}>
           {submitting
             ? 'Só um instante…'
             : mode === 'login'
               ? 'Entrar'
-              : 'Criar minha conta'}
+              : waitlistDone
+                ? 'Você está na lista'
+                : 'Entrar na lista de espera'}
         </button>
         <p className="form-message" aria-live="polite">
           {message}
